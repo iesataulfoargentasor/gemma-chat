@@ -1,6 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const paths={
+ clip:'M20 11 11 20a6 6 0 0 1-8-8L13 2a4 4 0 0 1 6 6L9 18a2 2 0 0 1-3-3L15 6',x:'M6 6l12 12M6 18 18 6',
  key:'M13 14a7 7 0 1 0-3-3L2 19v3h4l2-2v-2h2zm4-8h.1',
  eye:'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
  hidden:'M3 3l18 18M10 5q7-1 12 7l-3 4M6 6l-4 6q6 10 14 6M10 10q-2 4 4 4',
@@ -27,7 +28,7 @@ const mobile=matchMedia('(max-width:760px)');
 let key='',chats=[],active=null,job=null,epoch=0;
 const model=$('models'),input=$('prompt');
 const label=id=>Array.from(model.options).find(o=>o.value===id).text;
-const errors={404:'El chat ya no está disponible.',409:'El chat ha cambiado en otro dispositivo. Revisa la conversación antes de enviar de nuevo.',503:'No se pudo guardar o consultar el historial del Mac. Actualiza antes de continuar.',401:'El token no es válido. Comprueba que has copiado la clave de Gemma.',413:'La conversación es demasiado larga. Abre un nuevo chat.',429:'El Mac está ocupado. Espera un momento y vuelve a intentarlo.',502:'LM Studio no ha podido responder. Comprueba el modelo e inténtalo de nuevo.',504:'Se ha agotado el tiempo de respuesta.'};
+const errors={422:'No se pudo validar el adjunto. Prueba con otro archivo.',404:'El chat ya no está disponible.',409:'El chat ha cambiado en otro dispositivo. Revisa la conversación antes de enviar de nuevo.',503:'No se pudo guardar o consultar el historial del Mac. Actualiza antes de continuar.',401:'El token no es válido. Comprueba que has copiado la clave de Gemma.',413:'Se ha superado el límite de texto o imágenes. Reduce los adjuntos o abre otro chat.',429:'El Mac está ocupado. Espera un momento y vuelve a intentarlo.',502:'LM Studio no ha podido responder. Comprueba el modelo e inténtalo de nuevo.',504:'Se ha agotado el tiempo de respuesta.'};
 async function request(path,token,control,body){
  const opts={method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,'ngrok-skip-browser-warning':'1',Accept:'application/json'},referrerPolicy:'no-referrer',cache:'no-store',credentials:'omit',redirect:'error',signal:control.signal};
  if(body){opts.headers['Content-Type']='application/json';opts.body=JSON.stringify(body)}
@@ -49,7 +50,7 @@ $('enter').onsubmit=async e=>{
   const result=await request('conversations',token,ctrl);
   if(serial!==epoch)return;
   if(!Array.isArray(result.chats))throw new Error();
-  chats=result.chats;
+  chats=result.chats;attachments.enable(result.attachments===1);
   key=token;$('token').value='';$('login').hidden=true;$('app').hidden=false;selectChat(null)
  }catch(err){$('feedback').textContent=err.status?err.message:'No se pudo conectar con Gemma. Comprueba la conexión y el estado del Mac.'}
  finally{clearTimeout(timer);$('go').disabled=false;$('go').firstElementChild.textContent='Entrar al chat'}
@@ -67,7 +68,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')shut()});
 function theme(dark){document.body.classList.toggle('dark',dark);$('theme').replaceChildren(icon(dark?'sun':'moon'));$('theme').setAttribute('aria-label',dark?'Modo claro':'Modo oscuro')}
 $('theme').onclick=()=>theme(!document.body.classList.contains('dark'));
 function logout(msg=''){
- ++epoch;++refreshCount;++selection;clearTimeout(pollTimer);clearTimeout(refreshTimer);drafts.clear();info();key='';job?.ctrl.abort();job=null;chats=[];active=null;input.value='';$('token').value='';conceal();
+ ++epoch;++refreshCount;++selection;clearTimeout(pollTimer);clearTimeout(refreshTimer);drafts.clear();attachments.enable(false);attachments.reset();info();key='';job?.ctrl.abort();job=null;chats=[];active=null;input.value='';$('token').value='';conceal();
  $('app').hidden=true;$('login').hidden=false;$('feedback').textContent=msg;$('thread').replaceChildren();$('history').replaceChildren();
  $('app').className='';$('main').inert=false;model.selectedIndex=0;theme(false);controls()
 }
@@ -130,8 +131,8 @@ function historyList(){
 }
 function selectChat(chat){
  ++selection;
- drafts.set(active?.id||'',input.value);
- active=chat;input.value=drafts.get(chat?.id||'')||'';if(chat)model.value=chat.model;
+ drafts.set(active?.id||'',{text:input.value,files:attachments.files});
+ active=chat;const draft=drafts.get(chat?.id||'');input.value=draft?.text||'';attachments.restore(draft?.files);if(chat)model.value=chat.model;
  info();shut();historyList();render();resize();if(!mobile.matches)input.focus();
  watch()
 }
@@ -164,7 +165,7 @@ async function refresh(manual=false){
   if(manual)info();
   if(active){
    const meta=chats.find(c=>c.id===active.id);
-   if(!meta){selectChat(null);info('Se eliminó este chat desde otro dispositivo.')}
+   if(!meta){const gone=active.id;selectChat(null);drafts.delete(gone);info('Se eliminó este chat desde otro dispositivo.')}
    else if(meta.revision!==active.revision){
     const id=active.id,n=selection;
     const chat=await load(id);
@@ -185,7 +186,7 @@ function focusRefresh(){
 window.addEventListener('focus',focusRefresh);
 window.addEventListener('online',focusRefresh);
 document.addEventListener('visibilitychange',focusRefresh);
-$('new').onclick=()=>{input.value=active?input.value:'';drafts.delete('');selectChat(null)};
+$('new').onclick=()=>{if(!active){input.value='';attachments.reset()}drafts.delete('');selectChat(null)};
 model.onchange=()=>{if(active)active.model=model.value;shut()};
 const prompts=['Explícame con un ejemplo sencillo ','Ayúdame a redactar ','Escribe y comenta un programa que '];
 [...$('suggest').children].forEach((el,i)=>el.onclick=()=>{input.value=prompts[i];resize();input.focus()});
@@ -218,11 +219,11 @@ function markdown(el,txt){
  })
 }
 function controls(){
- const stop=job&&job.chat===active;
+ const stop=job&&job.chat===active;attachments.draw();
  $('refresh').disabled=!!job;
  $('send').replaceChildren(icon(stop?'stop':'send'));
  $('send').title=stop?'Detener respuesta':'Enviar mensaje';$('send').setAttribute('aria-label',$('send').title);
- $('send').disabled=!!job&&(!stop||job.stopping)||(!job&&!!active?.items.at(-1).pending);model.disabled=!!job||!!active?.items.at(-1).pending;
+ $('send').disabled=attachments.working||!!job&&(!stop||job.stopping)||(!job&&!!active?.items.at(-1).pending);model.disabled=!!job||!!active?.items.at(-1).pending;
  input.placeholder=job&&!stop?'Hay otra respuesta en curso…':'Escribe un mensaje…'
 }
 function render(){
@@ -230,7 +231,14 @@ function render(){
  const thread=$('thread');thread.replaceChildren();if(!active)return;
  for(const item of active.items){
   const el=make('article','msg '+item.role);thread.append(el);
-  if(item.role==='user'){el.textContent=item.content;continue}
+  if(item.role==='user'){
+   if(item.files?.length){
+    const cards=make('div','sentFiles');
+    for(const file of item.files)cards.append(attachments.card(file));
+    el.append(cards)
+   }
+   el.append(item.content);continue
+  }
   const head=make('div','author');const logo=make('img');logo.src='./gemma.svg';logo.alt='';head.append(logo,label(item.model));el.append(head);
   if(item.pending){el.append(make('div','pending','Generando respuesta'));continue}
   if(item.error)el.append(make('p','',item.error));else markdown(el,item.content);
@@ -251,12 +259,18 @@ function render(){
  if(!job&&thread.lastChild?.offsetHeight>feed.clientHeight-32)feed.scrollTop-=thread.lastChild.offsetHeight-feed.clientHeight+48
 }
 async function generate(text){
- if(job)return;
+ if(job||attachments.working)return;
+ if(text!==undefined&&attachments.files.length){
+  const count=group=>group.reduce((n,f)=>n+f.images.length,0);
+  if(count((active?.items||[]).flatMap(item=>item.files||[]))+count(attachments.files)>8){
+   info('Máximo de ocho imágenes por conversación. Abre otro chat o quita alguna imagen.');return
+  }
+ }
  const previous=active,id=previous?.id||crypto.randomUUID(),modelId=model.value;
- const retry=text===undefined;
+ const retry=text===undefined,files=retry?[]:attachments.files;
  const items=previous?[...previous.items]:[];
  if(retry)items.pop();
- else items.push({role:'user',content:text});
+ else items.push({role:'user',content:text,files});
  items.push({role:'assistant',content:'',pending:true,model:modelId});
  const revision=previous?.revision||0;
  const chat={id,revision:revision+1,model:modelId,updated:Date.now(),items};
@@ -264,10 +278,10 @@ async function generate(text){
  const task=job={ctrl,chat,stopping:false};
  ++selection;++refreshCount;clearTimeout(pollTimer);
  const timer=setTimeout(()=>ctrl.abort(),316000);
- if(!retry){input.value='';drafts.delete(previous?.id||'');resize()}
+ if(!retry){attachments.reset();input.value='';drafts.delete(previous?.id||'');resize()}
  active=chat;info();remember(chat);render();
  try{
-  const saved=await request(historyPath(id),key,ctrl,{action:retry?'retry':'send',revision,model:modelId,text});
+  const saved=await request(historyPath(id),key,ctrl,{action:retry?'retry':'send',revision,model:modelId,text,...(files.length?{files}:{})});
   if(job!==task)return;
   if(active?.id===id){active=saved;model.value=saved.model;info(saved.notice||'')}
   remember(saved)
@@ -278,9 +292,10 @@ async function generate(text){
   if(previous)remember(previous);
   if(active?.id===id){
    active=previous;
+   if(!retry)attachments.restore(files);
    if(!retry)input.value=text+(input.value?'\n'+input.value:'');
    resize()
-  }else if(!retry)drafts.set(previous?.id||'',text);
+  }else if(!retry)drafts.set(previous?.id||'',{text,files});
   failure(err)
  }finally{
   clearTimeout(timer);
@@ -302,7 +317,11 @@ $('composer').onsubmit=e=>{
  e.preventDefault();
  if(job){stop();return}
  if(active?.items.at(-1).pending){refresh(true);return}
- const text=input.value.trim();if(!text){input.focus();return}
+ if(attachments.working)return;
+ const docs=attachments.files;
+ const text=input.value.trim()||(docs.length?'Analiza y resume en español '+docs.map(f=>f.name).join(', ')+'.':'');
+ if(docs.length&&new Blob([JSON.stringify({text,files:docs})]).size>5100000){info('Reduce el tamaño de los adjuntos o envíalos por separado.');return}
+ if(!text){input.focus();return}
  generate(text);if(!mobile.matches)input.focus()
 };
 input.onkeydown=e=>{
@@ -310,3 +329,5 @@ input.onkeydown=e=>{
   e.preventDefault();if(!job)$('composer').requestSubmit()
  }
 };
+
+attachments.init();

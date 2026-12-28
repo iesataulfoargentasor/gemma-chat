@@ -6,11 +6,12 @@
 <meta name="theme-color" content="#fff6ea">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://futuristic-zandra-superarduous.ngrok-free.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; worker-src 'self'; connect-src https://futuristic-zandra-superarduous.ngrok-free.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Gemma · Chat</title>
 <link rel="icon" href="./gemma.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./chat.css" integrity="sha384-zY1Izxj1W5APD+Gh/rRCoZsb9sZr22iycgvvRu9emSSVR9x9+XnScYH5pL36rXjK">
-<script defer src="./chat.js" integrity="sha384-xpEN8UnS2EThSdu6XIOYCJqx3kgg0sI9bKz9QbebydHlu7lbAc+KO7on2ouUUlWQ"></script>
+<link rel="stylesheet" href="./chat.css" integrity="sha384-eqaxoQw8mb80pu1dhIiXX1l77Fz1KG1Ugzkq1XhuFdsVKJV550C3M1CypHvx2ndp">
+<script defer src="./adjuntos.js" integrity="sha384-aqo+pzTYfgoE/qle7KG8lpD/Z5LZR0H+9KqUeIvUZcKtmyxPkohLMbqBJxly1dXu"></script>
+<script defer src="./chat.js" integrity="sha384-4jZE1ziwSPfWoJh8ArX+eG1DLAOlpYEH8Qh5nDlE5srVIUt/aBtN2rTaVcKQBR6u"></script>
 </head>
 <body>
 <section id="login" aria-label="Acceso">
@@ -42,11 +43,19 @@
 <div id="dock">
 <div id="welcome"><img src="./gemma.svg" alt=""><h2>¿En qué puedo ayudarte?</h2></div>
 <div id="notice" role="status" hidden></div>
-<form id="composer"><textarea rows="1" id="prompt" aria-label="Mensaje" placeholder="Escribe un mensaje…" maxlength="120000"></textarea>
-<button id="send" type="submit" title="Enviar mensaje" aria-label="Enviar mensaje"><i data-i="send"></i></button></form>
+<form id="composer">
+<div id="files" hidden aria-live="polite"></div>
+<div class="composerLine">
+<input type="file" id="pick" multiple hidden>
+<button type="button" class="icon" id="attach" title="Adjuntar imágenes o archivos" aria-label="Adjuntar imágenes o archivos"><i data-i="clip"></i></button>
+<textarea rows="1" id="prompt" aria-label="Mensaje" placeholder="Escribe un mensaje…" maxlength="120000"></textarea>
+<button id="send" type="submit" title="Enviar mensaje" aria-label="Enviar mensaje"><i data-i="send"></i></button></div></form>
+<small id="hint">Hasta 4 archivos · 15 MB por archivo · Imágenes, PDF, Word, Excel, PowerPoint y texto</small>
 <div id="suggest"><button><i data-i="book"></i>Explicar</button><button><i data-i="pen"></i>Redactar</button><button><i data-i="code"></i>Programar</button></div>
 </div>
 <footer>Gemma puede equivocarse. Comprueba las respuestas.</footer>
 </main>
 </div>
+<div id="dropzone"><i data-i="clip"></i>Suelta los archivos aquí</div>
+<dialog id="preview" aria-labelledby="filename"><div class="topPreview"><strong id="filename"></strong><button class="icon" id="closePreview" aria-label="Cerrar vista previa"><i data-i="x"></i></button></div><div id="detail"></div><small>Este es el contenido que recibe Gemma. Los documentos se convierten en texto y las imágenes se optimizan.</small></dialog>
 </body></html>

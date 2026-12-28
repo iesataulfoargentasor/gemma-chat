@@ -57,3 +57,40 @@ aside{position:absolute;inset:0 auto 0 0;display:none;width:min(84vw,295px);padd
 .saved{justify-content:flex-start;padding:12px 10px;gap:7px;color:var(--muted);font-size:12px}
 .saved svg{width:14px;height:14px}
 #notice{font-size:14px;line-height:1.45;margin:0 0 10px;padding:10px 14px;border:1px solid var(--line);border-radius:11px;background:var(--panel)}
+
+#composer{display:block;padding:11px 13px}
+.composerLine,.topPreview,.fileCard,.inspect,#files,.sentFiles{display:flex;align-items:center}
+.composerLine{gap:10px;align-items:flex-end}
+#attach{border-radius:50%;background:var(--panel);color:var(--accent);flex:none}
+#attach:hover{background:var(--hover)}#attach:disabled{opacity:.55}
+#prompt{min-width:0;flex:1}
+#hint{display:block;margin:11px auto 0;text-align:center;color:var(--muted);font-size:12px;line-height:1.5}
+main:not(.empty) #hint,.hasFiles #suggest{display:none}
+#files,.sentFiles{gap:9px;overflow-x:auto;padding:3px 3px 12px}
+.sentFiles{flex-wrap:wrap}
+.fileCard{gap:3px;flex:none;max-width:100%;border:1px solid var(--line);border-radius:13px;padding:4px;background:var(--paper)}
+.fileCard .inspect{padding:3px;gap:10px;justify-content:flex-start;text-align:left;overflow:hidden}
+.fileCard button:not(.inspect){width:29px;height:32px;flex:none;color:var(--muted)}
+.fileCard button:not(.inspect) svg{width:17px}
+.fileCard img,.format{width:44px;height:44px;border-radius:8px;object-fit:cover;flex:none}
+.format{background:var(--panel);display:grid;place-items:center;font-size:11px;font-weight:750;color:var(--orange)}
+.fileMeta{display:grid;gap:3px;width:clamp(115px,17vw,160px);max-width:100%;min-width:0}
+.fileMeta strong,.fileMeta small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.fileMeta small,.processing{color:var(--muted);font-size:12px}
+#dropzone{display:none;pointer-events:none}
+#app.dragging~#dropzone{display:flex;position:fixed;inset:14px;z-index:10;align-items:center;justify-content:center;gap:12px;background:color-mix(in srgb,var(--paper) 94%,transparent);border:2px dashed var(--orange);border-radius:24px;color:var(--orange);font-size:22px;font-weight:650}
+#preview{width:min(780px,94vw);max-height:88dvh;border:1px solid var(--line);color:var(--fg);background:var(--paper);border-radius:18px;padding:12px 18px}
+#preview[open]{display:flex;flex-direction:column;gap:10px}
+#preview::backdrop{background:#160f0ba3}.topPreview{justify-content:space-between}
+#filename{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#closePreview{flex:none}
+#detail{overflow:auto;overscroll-behavior:contain}
+#detail img{display:block;max-width:100%;margin:0 auto 10px;border-radius:9px}
+#detail pre{font:14px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+#preview small{font-size:12px;color:var(--muted);line-height:1.4;padding-bottom:5px}
+main.empty{overflow-y:auto}.empty header{flex:none}
+@media(max-width:760px){#composer{padding:9px}.composerLine{gap:8px}#hint{font-size:11px;max-width:320px}.user{max-width:96%}.hasFiles #welcome img{display:none}.hasFiles #welcome h2{font-size:24px;margin-bottom:16px}}
+@media(max-height:520px){#hint,.hasFiles #welcome{display:none}#prompt{max-height:18vh}#files{padding-bottom:6px}}
+#files{flex-wrap:wrap;max-height:162px;overflow:auto}
+#files .fileMeta{width:clamp(115px,14vw,145px)}
+.fileCard .inspect{justify-content:flex-start;flex:1}
+@media(max-width:760px){#files{max-height:130px}#files .fileCard{width:100%}#files .fileMeta{width:auto;flex:1}.fileCard img,.format{width:39px;height:39px}}
