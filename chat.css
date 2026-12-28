@@ -94,3 +94,24 @@ main.empty{overflow-y:auto}.empty header{flex:none}
 #files .fileMeta{width:clamp(115px,14vw,145px)}
 .fileCard .inspect{justify-content:flex-start;flex:1}
 @media(max-width:760px){#files{max-height:130px}#files .fileCard{width:100%}#files .fileMeta{width:auto;flex:1}.fileCard img,.format{width:39px;height:39px}}
+
+/* Búsqueda opcional y fuentes */
+#webButton{border-radius:24px;flex:none;gap:5px;height:40px;padding:0 12px;color:var(--fg);background:var(--panel);font-weight:550;font-size:14px}
+#webButton:hover{background:var(--hover)}
+#webButton svg{width:20px;height:20px;color:var(--orange)}
+#webDialog{width:min(460px,94vw);max-height:88dvh;border:1px solid var(--line);border-radius:20px;padding:22px;color:var(--fg);background:var(--paper);box-shadow:var(--shadow)}
+#webDialog::backdrop{background:#160f0b8c}
+#webDialog h2{display:flex;align-items:center;gap:10px;font-size:21px;margin:0 0 10px}
+#webDialog h2 svg{color:var(--orange);width:24px}
+#webDialog p,.sources small{color:var(--muted);font-size:14px;line-height:1.45}
+#webDialog label{display:block;font-weight:600;font-size:14px}
+#webQuery{display:block;resize:vertical;min-height:84px;max-height:30dvh;width:100%;margin-top:7px;border-radius:12px;border:1px solid var(--line);padding:11px 13px;background:var(--bg);font-size:16px;line-height:1.45}
+#webQuery:focus{outline:2px solid var(--orange);outline-offset:1px}
+#webDialog .choices{margin-top:16px;display:flex;gap:8px;justify-content:flex-end}
+.choices button{padding:10px 14px;font-size:15px}
+.sources{margin:18px 0 10px;border-top:1px solid var(--line);padding-top:12px;overflow-wrap:anywhere;line-height:1.4}
+.sources strong,.sources small{display:block;margin-bottom:4px}
+.sources a{display:block;font-size:14px;margin:8px 0;color:var(--fg);text-decoration-color:var(--line);text-underline-offset:3px}
+.sources a:hover,.sources a:focus-visible{color:var(--orange);text-decoration-color:currentColor}
+.sources a span{color:var(--muted);font-size:13px;margin-left:6px}
+@media(max-width:620px){#webButton{padding:0;width:40px}#webButton span{display:none}.composerLine{gap:5px}.actions{flex-wrap:wrap;gap:3px}#webDialog{padding:18px}.choices button{padding:10px}}

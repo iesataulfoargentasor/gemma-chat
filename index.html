@@ -9,9 +9,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; worker-src 'self'; connect-src https://futuristic-zandra-superarduous.ngrok-free.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Gemma · Chat</title>
 <link rel="icon" href="./gemma.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./chat.css" integrity="sha384-eqaxoQw8mb80pu1dhIiXX1l77Fz1KG1Ugzkq1XhuFdsVKJV550C3M1CypHvx2ndp">
+<link rel="stylesheet" href="./chat.css" integrity="sha384-N8e5jDpxXrzyPmOj2LZ/BdEh4S0xgIQjswFF2o2zhU/jYWumG1JrYCoBEwWJ85xf">
 <script defer src="./adjuntos.js" integrity="sha384-aqo+pzTYfgoE/qle7KG8lpD/Z5LZR0H+9KqUeIvUZcKtmyxPkohLMbqBJxly1dXu"></script>
-<script defer src="./chat.js" integrity="sha384-4jZE1ziwSPfWoJh8ArX+eG1DLAOlpYEH8Qh5nDlE5srVIUt/aBtN2rTaVcKQBR6u"></script>
+<script defer src="./chat.js" integrity="sha384-e5AWZ/+gqJ1+XremBQQdF33ErjR8653jlxAc5a5lStsiPCZDMIGNSydzZ0ec+kP5"></script>
 </head>
 <body>
 <section id="login" aria-label="Acceso">
@@ -48,6 +48,7 @@
 <div class="composerLine">
 <input type="file" id="pick" multiple hidden>
 <button type="button" class="icon" id="attach" title="Adjuntar imágenes o archivos" aria-label="Adjuntar imágenes o archivos"><i data-i="clip"></i></button>
+<button type="button" id="webButton" title="Buscar en Internet" aria-label="Buscar en Internet" aria-haspopup="dialog" hidden><i data-i="globe"></i><span>Buscar</span></button>
 <textarea rows="1" id="prompt" aria-label="Mensaje" placeholder="Escribe un mensaje…" maxlength="120000"></textarea>
 <button id="send" type="submit" title="Enviar mensaje" aria-label="Enviar mensaje"><i data-i="send"></i></button></div></form>
 <small id="hint">Hasta 4 archivos · 15 MB por archivo · Imágenes, PDF, Word, Excel, PowerPoint y texto</small>
@@ -58,4 +59,14 @@
 </div>
 <div id="dropzone"><i data-i="clip"></i>Suelta los archivos aquí</div>
 <dialog id="preview" aria-labelledby="filename"><div class="topPreview"><strong id="filename"></strong><button class="icon" id="closePreview" aria-label="Cerrar vista previa"><i data-i="x"></i></button></div><div id="detail"></div><small>Este es el contenido que recibe Gemma. Los documentos se convierten en texto y las imágenes se optimizan.</small></dialog>
+<dialog id="webDialog" aria-labelledby="webTitle" aria-describedby="webInfo">
+<form id="webForm" autocomplete="off">
+<h2 id="webTitle"><i data-i="globe"></i>Buscar en Internet</h2>
+<p id="webInfo">Tavily recibirá únicamente el texto de este recuadro. El historial y los adjuntos quedan fuera. Evita incluir datos personales o claves.</p>
+<label for="webQuery">Consulta para el buscador</label>
+<textarea rows="3" id="webQuery" maxlength="360" placeholder="Escribe qué quieres buscar…" required spellcheck="false"></textarea>
+<p>Gemma responderá a tu mensaje con los resultados. Si el mensaje está vacío, usará esta consulta. La búsqueda solo se activa para esta respuesta.</p>
+<div class="choices"><button type="button" id="webCancel">Cancelar</button><button type="submit" class="primary">Buscar y enviar</button></div>
+</form>
+</dialog>
 </body></html>
