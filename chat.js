@@ -27,7 +27,7 @@ const mobile=matchMedia('(max-width:760px)');
 let key='',chats=[],active=null,job=null,epoch=0;
 const model=$('models'),input=$('prompt');
 const label=id=>Array.from(model.options).find(o=>o.value===id).text;
-const errors={401:'El token no es válido. Comprueba que has copiado la clave de Gemma.',413:'La conversación es demasiado larga. Abre un nuevo chat.',429:'El Mac está ocupado. Espera un momento y vuelve a intentarlo.',502:'LM Studio no ha podido responder. Comprueba el modelo e inténtalo de nuevo.',504:'Se ha agotado el tiempo de respuesta.'};
+const errors={404:'El chat ya no está disponible.',409:'El chat ha cambiado en otro dispositivo. Revisa la conversación antes de enviar de nuevo.',503:'No se pudo guardar o consultar el historial del Mac. Actualiza antes de continuar.',401:'El token no es válido. Comprueba que has copiado la clave de Gemma.',413:'La conversación es demasiado larga. Abre un nuevo chat.',429:'El Mac está ocupado. Espera un momento y vuelve a intentarlo.',502:'LM Studio no ha podido responder. Comprueba el modelo e inténtalo de nuevo.',504:'Se ha agotado el tiempo de respuesta.'};
 async function request(path,token,control,body){
  const opts={method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,'ngrok-skip-browser-warning':'1',Accept:'application/json'},referrerPolicy:'no-referrer',cache:'no-store',credentials:'omit',redirect:'error',signal:control.signal};
  if(body){opts.headers['Content-Type']='application/json';opts.body=JSON.stringify(body)}
@@ -46,9 +46,10 @@ $('enter').onsubmit=async e=>{
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),24000),serial=epoch;
  $('feedback').textContent='';$('go').disabled=true;$('go').firstElementChild.textContent='Conectando…';
  try{
-  const result=await request('models',token,ctrl);
+  const result=await request('conversations',token,ctrl);
   if(serial!==epoch)return;
-  if(!Array.from(model.options).every(o=>result.data.some(item=>item.id===o.value)))throw new Error();
+  if(!Array.isArray(result.chats))throw new Error();
+  chats=result.chats;
   key=token;$('token').value='';$('login').hidden=true;$('app').hidden=false;selectChat(null)
  }catch(err){$('feedback').textContent=err.status?err.message:'No se pudo conectar con Gemma. Comprueba la conexión y el estado del Mac.'}
  finally{clearTimeout(timer);$('go').disabled=false;$('go').firstElementChild.textContent='Entrar al chat'}
@@ -57,7 +58,7 @@ function drawer(on){
  $('app').classList.toggle('drawer',on&&mobile.matches);
  $('main').inert=on&&mobile.matches;
  if(!mobile.matches)$('app').classList.toggle('collapse',!on);
- if(on)$('close').focus()
+ if(on){$('close').focus();focusRefresh()}
 }
 function shut(){if(mobile.matches)drawer(false)}
 $('open').onclick=()=>drawer(true);$('close').onclick=$('veil').onclick=()=>drawer(false);
@@ -66,32 +67,125 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')shut()});
 function theme(dark){document.body.classList.toggle('dark',dark);$('theme').replaceChildren(icon(dark?'sun':'moon'));$('theme').setAttribute('aria-label',dark?'Modo claro':'Modo oscuro')}
 $('theme').onclick=()=>theme(!document.body.classList.contains('dark'));
 function logout(msg=''){
- ++epoch;key='';job?.ctrl.abort();job=null;chats=[];active=null;input.value='';$('token').value='';conceal();
+ ++epoch;++refreshCount;++selection;clearTimeout(pollTimer);clearTimeout(refreshTimer);drafts.clear();info();key='';job?.ctrl.abort();job=null;chats=[];active=null;input.value='';$('token').value='';conceal();
  $('app').hidden=true;$('login').hidden=false;$('feedback').textContent=msg;$('thread').replaceChildren();$('history').replaceChildren();
  $('app').className='';$('main').inert=false;model.selectedIndex=0;theme(false);controls()
 }
 $('logout').onclick=()=>logout();window.addEventListener('pagehide',()=>logout());
 function resize(){input.style.height='auto';input.style.height=input.scrollHeight+'px'}
 input.oninput=resize;
+let selection=0, refreshCount=0, refreshTimer=0, pollTimer=0;
+const drafts=new Map();
+const historyPath=id=>'conversations'+(id?'/'+id:'');
+function info(message=''){
+ $('notice').textContent=message;
+ $('notice').hidden=!message;
+}
+function failure(err){
+ if(err.status===401){logout(errors[401]);return}
+ info(err.status?err.message:'No se pudo contactar con el Mac. Actualiza el historial antes de volver a enviar.')
+}
+async function load(id,body){
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),24000);
+ try{return await request(historyPath(id),key,ctrl,body)}
+ finally{clearTimeout(timer)}
+}
+function remember(chat){
+ const meta={id:chat.id,revision:chat.revision,updated:chat.updated,model:chat.model,
+  title:Array.from(chat.items[0].content).slice(0,85).join(''),pending:!!chat.items.at(-1).pending};
+ chats=[meta,...chats.filter(c=>c.id!==chat.id)].sort((a,b)=>b.updated-a.updated);
+ historyList()
+}
 function historyList(){
  $('history').replaceChildren();
  for(const chat of chats){
-  const row=make('div',chat===active?'row active':'row');
-  const name=chat.items[0].content.slice(0,75);
-  const open=action('chat',name,()=>selectChat(chat));open.append(make('span','',name));
-  const del=action('trash','Eliminar conversación',()=>{
-   if(!confirm('¿Eliminar esta conversación de la sesión?'))return;
-   if(job?.chat===chat)job.ctrl.abort();
-   chats=chats.filter(x=>x!==chat);if(chat===active)selectChat(null);else historyList()
-  });del.className='icon';row.append(open,del);$('history').append(row)
+  const row=make('div',chat.id===active?.id?'row active':'row');
+  const name=chat.title;
+  const open=action('chat',name,()=>openChat(chat.id));
+  const when=new Date(chat.updated).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  const title=make('span','chatTitle',name);
+  title.append(make('small','',chat.pending?'Generando respuesta…':when));
+  open.append(title);
+  const del=action('trash','Eliminar conversación',async()=>{
+   if(!confirm('¿Eliminar esta conversación del Mac y de todos tus dispositivos? No se podrá recuperar.'))return;
+   const session=epoch;
+   del.disabled=true;
+   try{
+    await load(chat.id,{action:'delete',revision:chat.revision});
+    if(session!==epoch)return;
+    ++refreshCount;++selection;
+    chats=chats.filter(x=>x.id!==chat.id);
+    if(active?.id===chat.id)selectChat(null);
+    drafts.delete(chat.id);
+    historyList();info('Conversación eliminada del Mac.')
+   }catch(err){
+    if(session!==epoch)return;
+    del.disabled=false;failure(err);
+    if([404,409].includes(err.status))refresh()
+   }
+  });
+  del.disabled=chat.pending||!!job;
+  del.className='icon';row.append(open,del);$('history').append(row)
  }
 }
 function selectChat(chat){
- if(active)active.draft=input.value;
- active=chat;input.value=chat?.draft||'';if(chat)model.value=chat.model;
- shut();historyList();render();resize();if(!mobile.matches)input.focus()
+ ++selection;
+ drafts.set(active?.id||'',input.value);
+ active=chat;input.value=drafts.get(chat?.id||'')||'';if(chat)model.value=chat.model;
+ info();shut();historyList();render();resize();if(!mobile.matches)input.focus();
+ watch()
 }
-$('new').onclick=()=>selectChat(null);
+async function openChat(id){
+ const n=++selection,session=epoch;
+ if(job?.chat.id===id)return selectChat(job.chat);
+ try{
+  const chat=await load(id);
+  if(session!==epoch||n!==selection)return;
+  selectChat(chat);remember(chat)
+ }catch(err){
+  if(session!==epoch||n!==selection)return;
+  shut();failure(err);if(err.status===404)refresh()
+ }
+}
+function watch(){
+ clearTimeout(pollTimer);
+ if(key&&!job&&document.visibilityState==='visible'&&chats.some(c=>c.pending)){
+  pollTimer=setTimeout(()=>refresh(),6500)
+ }
+}
+async function refresh(manual=false){
+ if(!key||job)return;
+ const count=++refreshCount,session=epoch;
+ $('refresh').disabled=true;
+ try{
+  const list=await load('');
+  if(count!==refreshCount||session!==epoch||job)return;
+  chats=list.chats;historyList();
+  if(manual)info();
+  if(active){
+   const meta=chats.find(c=>c.id===active.id);
+   if(!meta){selectChat(null);info('Se eliminó este chat desde otro dispositivo.')}
+   else if(meta.revision!==active.revision){
+    const id=active.id,n=selection;
+    const chat=await load(id);
+    if(count!==refreshCount||n!==selection||session!==epoch||job)return;
+    active=chat;model.value=chat.model;historyList();render();watch()
+   }
+  }
+ }catch(err){if(count===refreshCount&&session===epoch)failure(err)}
+ finally{
+  if(count===refreshCount){$('refresh').disabled=false;watch()}
+ }
+}
+$('refresh').onclick=()=>refresh(true);
+function focusRefresh(){
+ clearTimeout(refreshTimer);
+ if(key&&!job&&document.visibilityState==='visible')refreshTimer=setTimeout(()=>refresh(),350)
+}
+window.addEventListener('focus',focusRefresh);
+window.addEventListener('online',focusRefresh);
+document.addEventListener('visibilitychange',focusRefresh);
+$('new').onclick=()=>{input.value=active?input.value:'';drafts.delete('');selectChat(null)};
 model.onchange=()=>{if(active)active.model=model.value;shut()};
 const prompts=['Explícame con un ejemplo sencillo ','Ayúdame a redactar ','Escribe y comenta un programa que '];
 [...$('suggest').children].forEach((el,i)=>el.onclick=()=>{input.value=prompts[i];resize();input.focus()});
@@ -125,9 +219,10 @@ function markdown(el,txt){
 }
 function controls(){
  const stop=job&&job.chat===active;
+ $('refresh').disabled=!!job;
  $('send').replaceChildren(icon(stop?'stop':'send'));
  $('send').title=stop?'Detener respuesta':'Enviar mensaje';$('send').setAttribute('aria-label',$('send').title);
- $('send').disabled=!!job&&!stop;model.disabled=!!job;
+ $('send').disabled=!!job&&(!stop||job.stopping)||(!job&&!!active?.items.at(-1).pending);model.disabled=!!job||!!active?.items.at(-1).pending;
  input.placeholder=job&&!stop?'Hay otra respuesta en curso…':'Escribe un mensaje…'
 }
 function render(){
@@ -147,7 +242,7 @@ function render(){
    });copy.append('Copiar');bar.append(copy)
   }
   if(active.items.at(-1)===item&&!job){
-   const retry=action('again','Volver a generar',()=>{if(job)return;active.items.pop();generate(active)});
+   const retry=action('again','Volver a generar',()=>{if(job)return;generate()});
    retry.append(item.error?'Reintentar':'Regenerar');bar.append(retry)
   }
   el.append(bar)
@@ -155,36 +250,60 @@ function render(){
  const feed=$('feed');feed.scrollTop=feed.scrollHeight;
  if(!job&&thread.lastChild?.offsetHeight>feed.clientHeight-32)feed.scrollTop-=thread.lastChild.offsetHeight-feed.clientHeight+48
 }
-async function generate(chat){
- const ctrl=new AbortController(),id=model.value;
- const task=job={ctrl,chat};chat.model=id;
- const messages=chat.items.filter((x,i,all)=>!x.error && !all[i+1]?.error).map(({role,content})=>({role,content}));
- const item={role:'assistant',content:'',model:id,pending:true};chat.items.push(item);render();
- const timer=setTimeout(()=>{task.expired=true;ctrl.abort()},312000);
+async function generate(text){
+ if(job)return;
+ const previous=active,id=previous?.id||crypto.randomUUID(),modelId=model.value;
+ const retry=text===undefined;
+ const items=previous?[...previous.items]:[];
+ if(retry)items.pop();
+ else items.push({role:'user',content:text});
+ items.push({role:'assistant',content:'',pending:true,model:modelId});
+ const revision=previous?.revision||0;
+ const chat={id,revision:revision+1,model:modelId,updated:Date.now(),items};
+ const ctrl=new AbortController();
+ const task=job={ctrl,chat,stopping:false};
+ ++selection;++refreshCount;clearTimeout(pollTimer);
+ const timer=setTimeout(()=>ctrl.abort(),316000);
+ if(!retry){input.value='';drafts.delete(previous?.id||'');resize()}
+ active=chat;info();remember(chat);render();
  try{
-  const body={model:id,messages,temperature:.4,max_tokens:4096,stream:false};
-  if(messages.length>256||new Blob([JSON.stringify(body)]).size>524288){item.error=errors[413];return}
-  const reply=await request('chat/completions',key,ctrl,body);
+  const saved=await request(historyPath(id),key,ctrl,{action:retry?'retry':'send',revision,model:modelId,text});
   if(job!==task)return;
-  const text=reply?.choices?.[0]?.message?.content;
-  if(reply.model!==id||typeof text!=='string'||!text.trim())item.error='El modelo no devolvió texto. Prueba a reformular la pregunta.';
-  else item.content=text.trim()
+  if(active?.id===id){active=saved;model.value=saved.model;info(saved.notice||'')}
+  remember(saved)
  }catch(err){
   if(job!==task)return;
   if(err.status===401){logout(errors[401]);return}
-  item.error=task.expired?errors[504]:ctrl.signal.aborted?'Respuesta detenida.':err.status?err.message:'No se pudo completar la petición. Comprueba tu conexión.'
+  chats=chats.filter(c=>c.id!==id);
+  if(previous)remember(previous);
+  if(active?.id===id){
+   active=previous;
+   if(!retry)input.value=text+(input.value?'\n'+input.value:'');
+   resize()
+  }else if(!retry)drafts.set(previous?.id||'',text);
+  failure(err)
  }finally{
   clearTimeout(timer);
-  if(job===task){job=null;item.pending=false;render();historyList()}
+  if(job===task){
+   job=null;controls();historyList();render();
+   if(active===previous||!chats.some(c=>c.id===id)||active?.id!==id)refresh();
+   else watch()
+  }
  }
+}
+async function stop(){
+ const task=job;
+ if(!task||task.stopping||task.chat.id!==active?.id)return;
+ task.stopping=true;controls();
+ try{await load(task.chat.id,{action:'stop',revision:task.chat.revision})}
+ catch(err){if(job===task){task.stopping=false;controls();failure(err)}}
 }
 $('composer').onsubmit=e=>{
  e.preventDefault();
- if(job){if(job.chat===active)job.ctrl.abort();return}
+ if(job){stop();return}
+ if(active?.items.at(-1).pending){refresh(true);return}
  const text=input.value.trim();if(!text){input.focus();return}
- if(!active){active={items:[],draft:'',model:model.value};chats.unshift(active)}
- active.items.push({role:'user',content:text});active.draft='';input.value='';resize();historyList();generate(active);
- if(!mobile.matches)input.focus()
+ generate(text);if(!mobile.matches)input.focus()
 };
 input.onkeydown=e=>{
  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!mobile.matches){

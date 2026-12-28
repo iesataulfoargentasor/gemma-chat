@@ -9,8 +9,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://futuristic-zandra-superarduous.ngrok-free.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Gemma · Chat</title>
 <link rel="icon" href="./gemma.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./chat.css" integrity="sha384-chbqL6KhxrQLzmEoMbcciFKNPY6Bl7a3XMjUArcDsqqfMUgZ8ptZFJvsIDdp4uft">
-<script defer src="./chat.js" integrity="sha384-iT2+137UThcuprLa8R6n8iELk0iMYLIc3fwnQoKfYaXmWGOBzwiFqe4es5Hnwc5g"></script>
+<link rel="stylesheet" href="./chat.css" integrity="sha384-zY1Izxj1W5APD+Gh/rRCoZsb9sZr22iycgvvRu9emSSVR9x9+XnScYH5pL36rXjK">
+<script defer src="./chat.js" integrity="sha384-xpEN8UnS2EThSdu6XIOYCJqx3kgg0sI9bKz9QbebydHlu7lbAc+KO7on2ouUUlWQ"></script>
 </head>
 <body>
 <section id="login" aria-label="Acceso">
@@ -29,8 +29,9 @@
 <aside aria-label="Menú de conversaciones" id="panel">
 <div class="brand"><img src="./gemma.svg" alt="">Gemma<button id="close" class="icon" aria-label="Ocultar menú"><i data-i="left"></i></button></div>
 <button class="primary" id="new"><i data-i="plus"></i>Nuevo chat</button>
-<h2>Conversaciones</h2>
-<nav id="history" aria-label="Conversaciones de esta sesión"></nav>
+<div class="historyHeading"><h2>Conversaciones</h2><button class="icon" id="refresh" title="Actualizar historial" aria-label="Actualizar historial"><i data-i="again"></i></button></div>
+<nav id="history" aria-label="Conversaciones guardadas en el Mac"></nav>
+<div class="saved"><i data-i="lock"></i>Historial en el Mac</div>
 <button id="logout"><i data-i="out"></i>Cerrar sesión</button>
 </aside>
 <main id="main" class="empty">
@@ -40,6 +41,7 @@
 <section id="feed" aria-label="Mensajes" tabindex="0"><div id="thread" role="log" aria-live="polite"></div></section>
 <div id="dock">
 <div id="welcome"><img src="./gemma.svg" alt=""><h2>¿En qué puedo ayudarte?</h2></div>
+<div id="notice" role="status" hidden></div>
 <form id="composer"><textarea rows="1" id="prompt" aria-label="Mensaje" placeholder="Escribe un mensaje…" maxlength="120000"></textarea>
 <button id="send" type="submit" title="Enviar mensaje" aria-label="Enviar mensaje"><i data-i="send"></i></button></form>
 <div id="suggest"><button><i data-i="book"></i>Explicar</button><button><i data-i="pen"></i>Redactar</button><button><i data-i="code"></i>Programar</button></div>
