@@ -115,3 +115,13 @@ main.empty{overflow-y:auto}.empty header{flex:none}
 .sources a:hover,.sources a:focus-visible{color:var(--orange);text-decoration-color:currentColor}
 .sources a span{color:var(--muted);font-size:13px;margin-left:6px}
 @media(max-width:620px){#webButton{padding:0;width:40px}#webButton span{display:none}.composerLine{gap:5px}.actions{flex-wrap:wrap;gap:3px}#webDialog{padding:18px}.choices button{padding:10px}}
+
+#webDialog #whyWeb,.sources .review{background:var(--panel);color:var(--fg);padding:10px 12px;border-radius:12px}
+#webDialog #whyWeb{font-weight:550}
+#webDialog #localOnly{width:100%;font-size:15px;min-height:42px;border:1px solid var(--line);font-weight:550}
+#localOnly:hover{background:var(--hover)}
+.sources .review{margin:12px 0;font-size:14px}
+.sources .review.filtered{border-left:3px solid var(--orange)}
+.sources .review small:last-child,.sources .review strong:last-child{margin-bottom:0}
+.sources a span{display:block;margin-left:0;line-height:1.55}
+@media(max-height:700px){#webDialog{padding:14px 16px}#webDialog p{margin:7px 0}#webDialog .choices{margin-top:8px}#webQuery{min-height:60px;height:76px}}

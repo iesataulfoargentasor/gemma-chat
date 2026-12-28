@@ -221,19 +221,35 @@ function markdown(el,txt){
  })
 }
 let webIntent=null;
+function needsWeb(value){
+ const t=value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+ if(/\b(sin (?:usar |consultar )?(?:internet|web|la web|buscar)|no (?:busques|consultes|navegues)|solo (?:en )?local)\b/.test(t))return false;
+ if(/\b(busca\w* (?:en |por )?(?:internet|la web|online)|consulta (?:internet|la web)|verifica en linea|fuentes actualizadas)\b/.test(t))return true;
+ if(/^\s*(traduce|reescribe|corrige|redacta|resume (?:el|este) texto|clasifica)\b/.test(t))return false;
+ return /\b(hoy|ahora mismo|actualmente|en este momento|en tiempo real|en directo|ultimas? noticias|noticias|titulares|ultima hora|actualidad|recientes?|ultima version|version mas reciente|cotizacion\w*|pronostico|prevision meteorologica|precio (?:oficial |actual )?de[l]?|cuanto (?:cuesta|vale)|quien (?:es|preside|gobierna) (?:el |la )?(?:actual |presidente|ministro|alcalde)|tiempo (?:hace|hara|en)|llovera|temperatura en|resultados? de (?:ayer|anoche)|esta semana|datos actualizados|actual(?:es)?)\b/.test(t)
+}
+$('localOnly').onclick=()=>{
+ const intent=webIntent;closeSearch();
+ if(!intent||!intent.auto||intent.id!==active?.id||intent.revision!==active?.revision||job||attachments.working){
+   info('Revisa la conversación antes de enviar.');return
+ }
+ generate(intent.original)
+};
+
 function closeSearch(){
  webIntent=null;
  $('webQuery').value='';
  if($('webDialog').open)$('webDialog').close()
 }
-function offerSearch(retry=false){
+function offerSearch(retry=false,auto=false){
  if(job||attachments.working||active?.items.at(-1).pending)return;
  if($('webButton').hidden){info('El buscador no está disponible en este momento.');return}
  const q=$('webQuery');
  const text=retry?active.items.at(-1).web.query:input.value.trim();
  q.value=text.length<=360?text.replace(/\s+/g,' '):'';
  q.setCustomValidity('');
- webIntent={retry,id:active?.id,revision:active?.revision};
+ $('whyWeb').hidden=$('localOnly').hidden=!auto;
+ webIntent={retry,id:active?.id,revision:active?.revision,auto,original:input.value.trim()};
  $('webDialog').showModal();q.focus()
 }
 $('webButton').onclick=()=>offerSearch();
@@ -257,13 +273,22 @@ function showSources(el,web){
  const box=make('section','sources');
  const date=new Date(web.at).toLocaleString('es-ES',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Madrid'});
  box.append(make('strong','','Fuentes web'),make('small','','Consulta en Tavily · '+date+' (Madrid)'),make('small','','«'+web.query+'»'));
+ if(web.domainCount){
+  const summary=make('div','review');
+  summary.append(make('strong','',web.domainCount+(web.domainCount===1?' dominio':' dominios')+' · '+web.dated+' de '+web.sources.length+' fuentes con fecha'));
+  for(const note of web.notes||[])summary.append(make('small','',note));
+  if(web.filtered)summary.classList.add('filtered');
+  box.append(summary)
+ }
  web.sources.forEach((s,i)=>{
   let url;
   try{url=new URL(s.url)}catch{return}
   if(!['https:','http:'].includes(url.protocol)||url.username||url.password)return;
   const a=make('a','','['+(i+1)+'] '+s.title);
   a.href=url.href;a.target='_blank';a.rel='noopener noreferrer nofollow';a.referrerPolicy='no-referrer';
-  a.append(make('span','',url.hostname));box.append(a)
+  const published=s.published?s.published.split('-').reverse().join('/'):'sin fecha de publicación';
+  const suffix=web.domainCount?' · '+published+(s.direct?' · consulta directa':s.preferred?' · fuente prioritaria':''):'';
+  a.append(make('span','',' '+url.hostname+suffix));box.append(a)
  });
  el.append(box)
 }
@@ -374,6 +399,7 @@ $('composer').onsubmit=e=>{
  const text=input.value.trim()||(docs.length?'Analiza y resume en español '+docs.map(f=>f.name).join(', ')+'.':'');
  if(docs.length&&new Blob([JSON.stringify({text,files:docs})]).size>5100000){info('Reduce el tamaño de los adjuntos o envíalos por separado.');return}
  if(!text){input.focus();return}
+ if(!$('webButton').hidden&&input.value.trim()&&needsWeb(text)){offerSearch(false,true);return}
  generate(text);if(!mobile.matches)input.focus()
 };
 input.onkeydown=e=>{

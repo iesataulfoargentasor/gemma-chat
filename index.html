@@ -9,9 +9,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; worker-src 'self'; connect-src https://futuristic-zandra-superarduous.ngrok-free.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Gemma · Chat</title>
 <link rel="icon" href="./gemma.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./chat.css" integrity="sha384-N8e5jDpxXrzyPmOj2LZ/BdEh4S0xgIQjswFF2o2zhU/jYWumG1JrYCoBEwWJ85xf">
+<link rel="stylesheet" href="./chat.css" integrity="sha384-5tCd342YcI8iMJ8XzbkWK2wr09QsT0swi/IDlwdT374hs/kXzgKoLcpDE7/0K8RX">
 <script defer src="./adjuntos.js" integrity="sha384-aqo+pzTYfgoE/qle7KG8lpD/Z5LZR0H+9KqUeIvUZcKtmyxPkohLMbqBJxly1dXu"></script>
-<script defer src="./chat.js" integrity="sha384-e5AWZ/+gqJ1+XremBQQdF33ErjR8653jlxAc5a5lStsiPCZDMIGNSydzZ0ec+kP5"></script>
+<script defer src="./chat.js" integrity="sha384-4vEqZPffEslnUdFVgk3JcKshMNYIXZPeaXvo6s39aEENyu3vSd1Raek3mN7s1379"></script>
 </head>
 <body>
 <section id="login" aria-label="Acceso">
@@ -62,10 +62,12 @@
 <dialog id="webDialog" aria-labelledby="webTitle" aria-describedby="webInfo">
 <form id="webForm" autocomplete="off">
 <h2 id="webTitle"><i data-i="globe"></i>Buscar en Internet</h2>
+<p id="whyWeb" hidden>Tu pregunta puede necesitar datos recientes. Revisa la consulta o elige responder sin Internet.</p>
 <p id="webInfo">Tavily recibirá únicamente el texto de este recuadro. El historial y los adjuntos quedan fuera. Evita incluir datos personales o claves.</p>
 <label for="webQuery">Consulta para el buscador</label>
 <textarea rows="3" id="webQuery" maxlength="360" placeholder="Escribe qué quieres buscar…" required spellcheck="false"></textarea>
 <p>Gemma responderá a tu mensaje con los resultados. Si el mensaje está vacío, usará esta consulta. La búsqueda solo se activa para esta respuesta.</p>
+<button id="localOnly" type="button" hidden>Responder sin Internet</button>
 <div class="choices"><button type="button" id="webCancel">Cancelar</button><button type="submit" class="primary">Buscar y enviar</button></div>
 </form>
 </dialog>
