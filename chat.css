@@ -130,3 +130,10 @@ main.empty{overflow-y:auto}.empty header{flex:none}
 .sources .evidence{border-left:2px solid var(--line);margin:0 0 12px 4px;padding-left:12px}
 .sources .evidence summary{cursor:pointer;color:var(--muted);font-size:14px}
 .sources .evidence small{padding:7px 0;white-space:pre-wrap}
+
+.pending.research{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap;font-size:.94rem}
+.pending.research:after{content:none}
+.pending.research:before{content:'';width:.7rem;height:.7rem;border:2px solid var(--line);border-top-color:var(--orange);border-radius:50%;animation:research-loop .9s linear infinite}
+.pending .clock{font-variant-numeric:tabular-nums;font-size:.83rem;padding:2px 9px;border-radius:12px;background:var(--panel)}
+@keyframes research-loop{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.pending.research:before{animation:none}}

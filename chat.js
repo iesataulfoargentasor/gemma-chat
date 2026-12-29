@@ -26,6 +26,7 @@ for(const i of document.querySelectorAll('[data-i]'))i.replaceWith(icon(i.datase
 const make=(tag,cls='',text='')=>{const el=document.createElement(tag);el.className=cls;el.textContent=text;return el};
 const action=(name,label,run)=>{const b=make('button');b.title=label;b.setAttribute('aria-label',label);b.append(icon(name));b.onclick=run;return b};
 const mobile=matchMedia('(max-width:760px)');
+let researchWeb=false;
 let key='',chats=[],active=null,job=null,epoch=0;
 const model=$('models'),input=$('prompt');
 const label=id=>Array.from(model.options).find(o=>o.value===id).text;
@@ -51,7 +52,7 @@ $('enter').onsubmit=async e=>{
   const result=await request('conversations',token,ctrl);
   if(serial!==epoch)return;
   if(!Array.isArray(result.chats))throw new Error();
-  chats=result.chats;$('webButton').hidden=result.webSearch!==1;attachments.enable(result.attachments===1);
+  researchWeb=result.researchWeb===1;chats=result.chats;$('webButton').hidden=result.webSearch!==1;attachments.enable(result.attachments===1);
   key=token;$('token').value='';$('login').hidden=true;$('app').hidden=false;selectChat(null)
  }catch(err){$('feedback').textContent=err.status?err.message:'No se pudo conectar con Gemma. Comprueba la conexión y el estado del Mac.'}
  finally{clearTimeout(timer);$('go').disabled=false;$('go').firstElementChild.textContent='Entrar al chat'}
@@ -241,6 +242,44 @@ function closeSearch(){
  $('webQuery').value='';
  if($('webDialog').open)$('webDialog').close()
 }
+function focusSearch(plain){
+ // Solo se propone en pantalla. El usuario decide qué texto se envía.
+ if(!plain||plain.length>360||/["“”]|\b(?:site:|filetype:|hoy|ahora|noticias|tiempo|lbma|oro)\b/i.test(plain))return plain;
+ if(!/\b(?:investiga|compara|analiza|explica|estudio|documentaci[oó]n)\b/i.test(plain))return plain;
+ const candidate=plain.replace(/\s*(?:m[aá]ximo\s+\d+\s+palabras|cita (?:las? |el )?(?:fuentes?|documentaci[oó]n|estudio original)(?: y se[nñ]ala qu[eé] no puedes concluir)?)\.?\s*$/i,'').trim()
+   .replace(/\s*cita (?:las? |el )?(?:fuentes?|documentaci[oó]n|estudio original)(?: y se[nñ]ala qu[eé] no puedes concluir)?\.?$/i,'')
+   .replace(/^(?:investiga|compara|analiza|explica)\s+(?:el art[ií]culo |en |los resultados de )?/i,'')
+   .replace(/[¿?]/g,' ').replace(/\s+/g,' ').trim();
+ const title=plain.match(/(?:art[ií]culo|paper|estudio)\s+([A-Z][^.!?¿]{9,120}?)\s+de\s+([A-Z][\p{L}-]+)\b/u);
+ if(title)return '"'+title[1]+'" "'+title[2]+'" paper abstract site:arxiv.org/abs OR site:aclanthology.org';
+ return candidate.length>16?candidate:plain
+}
+
+function watchResearch(task){
+ const stages={search:'Consultando fuentes',reuse:'Recuperando fuentes guardadas',prepare:'Seleccionando extractos',generate:'Redactando la respuesta',check:'Comprobando datos y citas',repair:'Revisando afirmaciones sin respaldo',done:'Guardando la respuesta'};
+ const controller=new AbortController();
+ const started=performance.now();
+ let next=0,phase='search';
+ function paint(){
+   if(job!==task||active?.id!==task.chat.id)return;
+   const node=$('thread').querySelector('.pending .phase'),clock=$('thread').querySelector('.pending .clock');
+   if(node&&node.textContent!==stages[phase])node.textContent=stages[phase];
+   if(clock)clock.textContent=Math.floor((performance.now()-started)/1000)+' s'
+ }
+ async function update(){
+   if(job!==task||controller.signal.aborted)return;
+   if(document.visibilityState!=='hidden'&&active?.id===task.chat.id){
+     try{
+       const data=await request(historyPath(task.chat.id)+'/progress',key,controller);
+       if(Object.hasOwn(stages,data.phase))phase=data.phase;
+       paint()
+     }catch{/* La consulta original puede continuar aunque falle el indicador. */}
+   }
+   if(job===task&&!controller.signal.aborted)next=setTimeout(update,3500)
+ }
+ paint();const tick=setInterval(paint,1000);next=setTimeout(update,2200);
+ return ()=>{clearInterval(tick);clearTimeout(next);controller.abort()}
+}
 function optimizedQuery(text){
  const plain=text.trim().replace(/\s+/g,' ');
  if(plain.length>360||/["“”]|\b(?:site:|filetype:|no |sin |excepto |hoy|noticias|lloverá|tiempo|lbma|oro)\b/i.test(plain))return plain;
@@ -256,7 +295,8 @@ function offerSearch(retry=false,auto=false){
  const q=$('webQuery');
  const text=retry?active.items.at(-1).web.query:input.value.trim();
  const original=text.length<=360?text.replace(/\s+/g,' '):'';
- q.value=retry?original:optimizedQuery(original);
+ const focused=researchWeb&&!retry?focusSearch(original):original;
+ q.value=retry?original:focused!==original?focused:optimizedQuery(original);
  const reset=$('originalQuery');
  reset.hidden=q.value===original;
  reset.onclick=()=>{q.value=original;reset.hidden=true;q.focus()};
@@ -296,11 +336,13 @@ function showSources(el,web){
    const time=(web.elapsedMs/1000).toLocaleString('es-ES',{maximumFractionDigits:2});
    const info=[mode,time+' s en el servidor',count+' '+(count===1?'fuente citada':'fuentes citadas')];
    if(web.cached)info.push('Fuentes en caché');
+   if(web.answerCached)info.push('Respuesta verificada en caché');
+   if(web.partial)info.push('Respuesta parcial');
    if(web.checked)info.push(web.checked+(web.checked===1?' afirmación revisada':' afirmaciones revisadas'));
    summary.append(make('small','',info.join(' · ')));
   }
   for(const note of web.notes||[])summary.append(make('small','',note));
-  if(web.filtered)summary.classList.add('filtered');
+  if(web.filtered||web.partial)summary.classList.add('filtered');
   box.append(summary)
  }
  web.sources.forEach((s,i)=>{
@@ -346,7 +388,13 @@ function render(){
    el.append(item.content);continue
   }
   const head=make('div','author');const logo=make('img');logo.src='./gemma.svg';logo.alt='';head.append(logo,label(item.model));el.append(head);
-  if(item.pending){el.append(make('div','pending',item.web?'Consultando Internet y preparando la respuesta…':'Generando respuesta'));continue}
+  if(item.pending){
+   if(item.web&&researchWeb&&job?.chat.id===active.id){
+    const row=make('div','pending research'),stage=make('span','phase','Consultando fuentes');
+    stage.setAttribute('role','status');row.append(stage,make('span','clock',''));el.append(row)
+   }else el.append(make('div','pending',item.web?'Consultando Internet y preparando la respuesta':'Generando respuesta'));
+   continue
+  }
   if(item.error)el.append(make('p','',item.error));else markdown(el,item.content);
   showSources(el,item.web);
   const bar=make('div','actions');
@@ -387,6 +435,7 @@ async function generate(text,query){
  const timer=setTimeout(()=>ctrl.abort(),316000);
  if(!retry){attachments.reset();input.value='';drafts.delete(previous?.id||'');resize()}
  active=chat;info();remember(chat);render();
+ const finishProgress=query&&researchWeb?watchResearch(task):null;
  try{
   const saved=await request(historyPath(id),key,ctrl,{action:query?(retry?'searchRetry':'search'):(retry?'retry':'send'),query,revision,model:modelId,text,...(files.length?{files}:{})});
   if(job!==task)return;
@@ -405,7 +454,7 @@ async function generate(text,query){
   }else if(!retry)drafts.set(previous?.id||'',{text,files});
   failure(err)
  }finally{
-  clearTimeout(timer);
+  finishProgress?.();clearTimeout(timer);
   if(job===task){
    job=null;controls();historyList();render();
    if(active===previous||!chats.some(c=>c.id===id)||active?.id!==id)refresh();
