@@ -241,12 +241,25 @@ function closeSearch(){
  $('webQuery').value='';
  if($('webDialog').open)$('webDialog').close()
 }
+function optimizedQuery(text){
+ const plain=text.trim().replace(/\s+/g,' ');
+ if(plain.length>360||/["“”]|\b(?:site:|filetype:|no |sin |excepto |hoy|noticias|lloverá|tiempo|lbma|oro)\b/i.test(plain))return plain;
+ const candidate=plain.replace(/^(?:por favor[, ]+)?(?:busca(?: en internet| en la web)?|averigua|dime|me gustaría saber|puedes decirme)[:, ]+/i,'')
+  .replace(/[¿?]/g,'').replace(/^(?:cuál es (?:el |la )?|qué (?:significan las siglas )?|quién |cómo se llama |cuántos |cuánto (?:vale )?|en qué |a qué )/i,'')
+  .replace(/\b(?:exactamente|aproximadamente|por favor)\b/gi,'').replace(/\s+/g,' ').trim();
+ return candidate.length>=12&&candidate.split(' ').length>=3?candidate:plain;
+}
+
 function offerSearch(retry=false,auto=false){
  if(job||attachments.working||active?.items.at(-1).pending)return;
  if($('webButton').hidden){info('El buscador no está disponible en este momento.');return}
  const q=$('webQuery');
  const text=retry?active.items.at(-1).web.query:input.value.trim();
- q.value=text.length<=360?text.replace(/\s+/g,' '):'';
+ const original=text.length<=360?text.replace(/\s+/g,' '):'';
+ q.value=retry?original:optimizedQuery(original);
+ const reset=$('originalQuery');
+ reset.hidden=q.value===original;
+ reset.onclick=()=>{q.value=original;reset.hidden=true;q.focus()};
  q.setCustomValidity('');
  $('whyWeb').hidden=$('localOnly').hidden=!auto;
  webIntent={retry,id:active?.id,revision:active?.revision,auto,original:input.value.trim()};
@@ -277,6 +290,15 @@ function showSources(el,web){
  if(web.domainCount){
   const summary=make('div','review');
   summary.append(make('strong','',web.domainCount+(web.domainCount===1?' dominio':' dominios')+' · '+web.dated+' de '+web.sources.length+' fuentes con fecha'));
+  if(Number.isFinite(web.elapsedMs)){
+   const mode=web.provider==='weather'?'AEMET':web.provider==='news'?'Prensa':({research:'Investigación',analysis:'Análisis',current:'Actualidad',fact:'Consulta breve'})[web.level]||'Web';
+   const count=web.cited?.length||0;
+   const time=(web.elapsedMs/1000).toLocaleString('es-ES',{maximumFractionDigits:2});
+   const info=[mode,time+' s en el servidor',count+' '+(count===1?'fuente citada':'fuentes citadas')];
+   if(web.cached)info.push('Fuentes en caché');
+   if(web.checked)info.push(web.checked+(web.checked===1?' afirmación revisada':' afirmaciones revisadas'));
+   summary.append(make('small','',info.join(' · ')));
+  }
   for(const note of web.notes||[])summary.append(make('small','',note));
   if(web.filtered)summary.classList.add('filtered');
   box.append(summary)
@@ -286,11 +308,17 @@ function showSources(el,web){
   try{url=new URL(s.url)}catch{return}
   if(!['https:','http:'].includes(url.protocol)||url.username||url.password)return;
   const a=make('a','','['+(i+1)+'] '+s.title);
+  if(web.cited?.includes(i+1))a.append(' · Citada');
   a.href=url.href;a.target='_blank';a.rel='noopener noreferrer nofollow';a.referrerPolicy='no-referrer';
   const published=s.published?s.published.split('-').reverse().join('/'):'sin fecha de publicación';
   const clock=/^\d{2}:\d{2}$/.test(s.time||'')?' a las '+s.time+' (Madrid)':'';
   const suffix=web.domainCount?' · '+(web.provider==='weather'?'Elaborada el ':'')+published+clock+(s.direct?' · consulta directa':s.preferred?' · fuente prioritaria':''):'';
-  a.append(make('span','',' '+url.hostname+suffix));box.append(a)
+  a.append(make('span','',' '+url.hostname+suffix));box.append(a);
+  if(s.excerpt){
+   const evidence=make('details','evidence');
+   evidence.append(make('summary','','Ver extracto ['+(i+1)+']'),make('small','',s.excerpt));
+   box.append(evidence)
+  }
  });
  el.append(box)
 }

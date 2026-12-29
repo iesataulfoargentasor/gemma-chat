@@ -9,9 +9,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; worker-src 'self'; connect-src https://futuristic-zandra-superarduous.ngrok-free.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Gemma · Chat</title>
 <link rel="icon" href="./gemma.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./chat.css" integrity="sha384-5tCd342YcI8iMJ8XzbkWK2wr09QsT0swi/IDlwdT374hs/kXzgKoLcpDE7/0K8RX">
+<link rel="stylesheet" href="./chat.css" integrity="sha384-F+17vMNlqtZ7wlNXpP7H6bp8/EHzaLA/jTosXwwY6LHhKeZ9vePCB6Kc8NUx6oR5">
 <script defer src="./adjuntos.js" integrity="sha384-aqo+pzTYfgoE/qle7KG8lpD/Z5LZR0H+9KqUeIvUZcKtmyxPkohLMbqBJxly1dXu"></script>
-<script defer src="./chat.js" integrity="sha384-XQNDKr6+y23nUBHkvIsbw3CJipO8F156oSGob4xnNos5Ioou4yO+g4kfQi9HaNsh"></script>
+<script defer src="./chat.js" integrity="sha384-tNkMeCEhBRdM53eDw5TFbn8xxgVRNceUcPyZmkwghQdhrem6CsRLuNx3jjSMM9z5"></script>
 </head>
 <body>
 <section id="login" aria-label="Acceso">
@@ -64,7 +64,8 @@
 <h2 id="webTitle"><i data-i="globe"></i>Buscar en Internet</h2>
 <p id="whyWeb" hidden>Tu pregunta puede necesitar datos recientes. Revisa la consulta o elige responder sin Internet.</p>
 <p id="webInfo">El servidor puede consultar AEMET y medios de prensa directamente. Para otras búsquedas, solo se enviará a Tavily el texto de este recuadro. Evita incluir datos personales o claves.</p>
-<label for="webQuery">Consulta para el buscador</label>
+<label for="webQuery">Consulta sugerida · puedes editarla</label>
+<button type="button" id="originalQuery" hidden>Usar mi pregunta original</button>
 <textarea rows="3" id="webQuery" maxlength="360" placeholder="Escribe qué quieres buscar…" required spellcheck="false"></textarea>
 <p>Gemma responderá a tu mensaje con los resultados. Si el mensaje está vacío, usará esta consulta. La búsqueda solo se activa para esta respuesta.</p>
 <button id="localOnly" type="button" hidden>Responder sin Internet</button>
