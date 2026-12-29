@@ -272,7 +272,8 @@ function showSources(el,web){
  if(!web?.sources?.length)return;
  const box=make('section','sources');
  const date=new Date(web.at).toLocaleString('es-ES',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Madrid'});
- box.append(make('strong','','Fuentes web'),make('small','','Consulta en Tavily · '+date+' (Madrid)'),make('small','','«'+web.query+'»'));
+ const provider=web.provider==='weather'?'AEMET · Previsión municipal':web.provider==='news'?'Prensa · Publicaciones verificadas':'Consulta en Tavily';
+ box.append(make('strong','','Fuentes web'),make('small','',provider+' · '+date+' (Madrid)'),make('small','','«'+web.query+'»'));
  if(web.domainCount){
   const summary=make('div','review');
   summary.append(make('strong','',web.domainCount+(web.domainCount===1?' dominio':' dominios')+' · '+web.dated+' de '+web.sources.length+' fuentes con fecha'));
@@ -287,7 +288,8 @@ function showSources(el,web){
   const a=make('a','','['+(i+1)+'] '+s.title);
   a.href=url.href;a.target='_blank';a.rel='noopener noreferrer nofollow';a.referrerPolicy='no-referrer';
   const published=s.published?s.published.split('-').reverse().join('/'):'sin fecha de publicación';
-  const suffix=web.domainCount?' · '+published+(s.direct?' · consulta directa':s.preferred?' · fuente prioritaria':''):'';
+  const clock=/^\d{2}:\d{2}$/.test(s.time||'')?' a las '+s.time+' (Madrid)':'';
+  const suffix=web.domainCount?' · '+(web.provider==='weather'?'Elaborada el ':'')+published+clock+(s.direct?' · consulta directa':s.preferred?' · fuente prioritaria':''):'';
   a.append(make('span','',' '+url.hostname+suffix));box.append(a)
  });
  el.append(box)
